@@ -1,3 +1,5 @@
+import math
+
 import pandas as pd
 import numpy as np
 import plotly.express as px
@@ -16,14 +18,37 @@ from dash import dcc, html, Input, Output, State
 # ==========================
 data = pd.read_csv("Housing.csv")
 
-# Features
-X = data.drop("price", axis=1)
-y = data["price"]
 
+# Features
 num_features = ["area", "bedrooms", "bathrooms", "stories", "parking"]
 cat_features = ["mainroad", "guestroom", "basement",
                 "hotwaterheating", "airconditioning",
                 "prefarea", "furnishingstatus"]
+
+
+
+for feature in num_features:
+    f = pd.Series(data[feature])
+    Q1 = f.quantile(0.25)
+    Q3 = f.quantile(0.75)
+    IQR = Q3 - Q1
+    data = data[data[feature] < Q3 + 1.1 * IQR]
+    data = data[data[feature] > Q1 - 1.1  * IQR]
+
+
+
+price = pd.Series(data['price'])
+pQ1 = price.quantile(0.25)
+pQ3 = price.quantile(0.75)
+pIQR = pQ3 - pQ1
+data = data[data['price'] < pQ3 + 1.1 * pIQR]
+data = data[data['price'] > pQ1 - 1.1 * pIQR]
+
+data['sq_area'] = data['area'] ** 0.5
+num_features[0] = 'sq_area'
+
+X = data.drop("price", axis=1)
+y = data["price"]
 
 # Preprocessor
 preprocessor = ColumnTransformer(
@@ -55,6 +80,7 @@ y_pred = model.predict(X_test)
 mse = mean_squared_error(y_test, y_pred)
 rmse = np.sqrt(mse)
 r2 = r2_score(y_test, y_pred)
+
 
 eval_fig = px.scatter(
     x=y_test, y=y_pred,
@@ -187,7 +213,7 @@ def predict_price(n_clicks, area, bedrooms, bathrooms, stories, parking,
                   airconditioning, prefarea, furnishingstatus):
     if n_clicks > 0:
         input_data = pd.DataFrame([{
-            "area": area,
+            "sq_area": area ** 0.5,
             "bedrooms": bedrooms,
             "bathrooms": bathrooms,
             "stories": stories,
